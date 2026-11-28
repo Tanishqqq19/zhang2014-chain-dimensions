@@ -72,6 +72,12 @@ def boltzmann_factor(phi, c):
 # print(dihedral_potential(math.pi/2, c))       # ≈ 11.34 (90°)
 # print(boltzmann_factor(math.pi/2, c))         # ≈ 0.14
 
+"""
+The reason you need args is because the scipy works by calling the function but at different angles. 
+So, you need the args because there are multiple parameters.
+"""
+
+
 def dihedral_probability_distribution(phi, c):    # EQN 1 
     result = integrate.quad(boltzmann_factor, 0, 2 * math.pi, args=(c,))[0]
     
@@ -80,5 +86,19 @@ def dihedral_probability_distribution(phi, c):    # EQN 1
 
 
 # print(dihedral_probability_distribution(math.pi / 2, c))  
+"""
+The function (cumulative_dihedral_probability) basically tells you that given an angle, what's the probablity of that angle
+"""
+
+def cumulative_dihedral_probability(phi, distribution, c): # EQN 7 
+    result = integrate.quad(distribution, 0, phi, args=(c, ))[0]  
+    return result
 
 
+"""
+The function (inverse_cumulative_probability) basically tells you that given a probablity, what's the angle
+Say the probability, of a 90 degree twist is 0.3026 and 91 degree is 0.3035
+In this function, we do linear interpolation.
+Interpolating means drawing a straight line between those two rows and reading off the answer, about 90.4° if the probability we are given is 0.3030.
+"""
+def inverse_cumulative_probability():

@@ -1,8 +1,9 @@
 import numpy as np
 import math
+import matplotlib.pyplot as plt    
 from scipy import integrate
 
-GAS_CONSTANT = 0.008314          # kJ/(mol K), the per-mole Boltzmann constant
+GAS_CONSTANT = 8.314462618e-3          # kJ/(mol K), the per-mole Boltzmann constant
 TEMPERATURE = 700
 
 
@@ -67,11 +68,6 @@ def boltzmann_factor(phi, c):
     return math.exp(-1 * beta * dihedral_potential(phi, c))
 
 
-# c = least_squares_formula()
-# print(dihedral_potential(0, c))               # ≈ 0.11  (trans)
-# print(dihedral_potential(math.pi/2, c))       # ≈ 11.34 (90°)
-# print(boltzmann_factor(math.pi/2, c))         # ≈ 0.14
-
 """
 The reason you need args is because the scipy works by calling the function but at different angles. 
 So, you need the args because there are multiple parameters.
@@ -79,7 +75,7 @@ So, you need the args because there are multiple parameters.
 
 
 def dihedral_probability_distribution(phi, c):    # EQN 1 
-    result = integrate.quad(boltzmann_factor, 0, 2 * math.pi, args=(c,))[0]
+    result = integrate.quad(boltzmann_factor, 0, 2 * math.pi, args=(c,))[0] # the integral calls boltzmann_factor function like boltzmann_factor(the varying phi, c)
     
     return boltzmann_factor(phi, c) / result
 
@@ -87,18 +83,101 @@ def dihedral_probability_distribution(phi, c):    # EQN 1
 
 # print(dihedral_probability_distribution(math.pi / 2, c))  
 """
-The function (cumulative_dihedral_probability) basically tells you that given an angle, what's the probablity of that angle
+The function (cumulative_dihedral_probability) basically tells you that given an angle, what's the probablity of that angle from 0 to phi
 """
 
-def cumulative_dihedral_probability(phi, distribution, c): # EQN 7 
-    result = integrate.quad(distribution, 0, phi, args=(c, ))[0]  
+
+def cumulative_dihedral_probability(phi, c): # EQN 7 
+    result = integrate.quad(dihedral_probability_distribution, 0, phi, args=(c, ))[0]  # the integral calls dihedral_probability_distribution function like dihedral_probability_distribution(the varying phi, c)
     return result
 
 
 """
 The function (inverse_cumulative_probability) basically tells you that given a probablity, what's the angle
-Say the probability, of a 90 degree twist is 0.3026 and 91 degree is 0.3035
+Say the probability, of a twist upto 90 degree twist is 0.3026 and upto 91 degree is 0.3035
 In this function, we do linear interpolation.
 Interpolating means drawing a straight line between those two rows and reading off the answer, about 90.4° if the probability we are given is 0.3030.
 """
-def inverse_cumulative_probability():
+def inverse_cumulative_probability(u, angles_deg, p_c): 
+    # here u is the probability from 0 to 1 you want to enter into the function whose angle you want to find out
+    return np.interp(u, p_c, angles_deg)     
+
+
+"""
+WHY WE NEED THIS TABLE (eq 7 table)
+
+To build random chains we need random dihedral angles that follow p(phi).
+We do this with inverse transform sampling: pick a random u between 0 and 1,
+then find the angle phi where p_c(phi) = u.
+
+Problem: there is no formula that goes from probability back to angle.
+Eq 7 (p_c) is an integral, and we can't rearrange p_c(phi) = u to solve for phi.
+
+Solution (from the paper: "constructed by interpolating a table of values
+{phi_i, p_c(phi_i)}", and the SI notebook's pIntTable):
+  1. Compute p_c at every whole degree from 0 to 360 ONCE (361 integrals).
+  2. Store the angles and the p_c values in two NumPy arrays (row i goes with row i).
+  3. To get an angle for any u, read the table BACKWARD with np.interp
+     (linear interpolation between the two nearest rows).
+
+Why arrays and not a dictionary: a random u is never exactly a key in the table,
+so we need np.interp to fill in between rows, and np.interp needs sorted arrays.
+
+Why it's fast: the slow part (integrals) happens only 361 times here. After that,
+each of the 250,000 random angles (25 per chain x 10,000 chains) is just a quick
+interpolation, with no integrals.
+"""
+
+
+def build_cumulative_table(c):
+    angles_deg = np.arange(0, 361)                 # 0, 1, 2, ..., 360 degrees
+    p_c = np.zeros(361)
+    for i in range(361):
+        phi = math.radians(angles_deg[i])          # the phi works in radians
+        p_c[i] = cumulative_dihedral_probability(phi, c)
+        # quad varies phi itself; c is passed down through args to dihedral_potential, which uses it
+    return angles_deg, p_c
+
+
+# """
+c = least_squares_formula()
+angles_deg, p_c = build_cumulative_table(c)        # build ONCE, reuse for every chain
+
+print(angles_deg, p_c)
+
+
+def plot_probability_distribution(): # This is the graph of eqn1
+
+    grid_deg = np.linspace(0, 360, 721)              # 721 angles from 0 to 360, every 0.5°, for a smooth curve
+
+    p_values = []
+    for angle in grid_deg:
+        p = dihedral_probability_distribution(math.radians(angle), c)   # eq 1 works in radians
+        p_values.append(p * math.pi / 180)           # per radian → per degree, to match the notebook's plot
+
+    plt.plot(grid_deg, p_values, color="red")
+    plt.xlabel("Dihedral angle φ (degrees)")
+    plt.ylabel("Probability per degree")
+    plt.title("Eq 1: how likely each twist angle is for P3HT")
+    plt.xticks([0, 90, 180, 270, 360])
+    plt.yticks([0.000, 0.002, 0.004, 0.006, 0.008])
+    plt.xlim(0, 360)
+    plt.grid(alpha=0.3)
+    plt.savefig("eq1_P3HT_probability.png", dpi=150)   
+    plt.close()                                        
+# plot_probability_distribution()
+
+
+def plot_graphs_tocheck(): # This is the graph of eqn7
+    plt.plot(angles_deg, p_c)
+    plt.xlabel("Dihedral angle (degrees)")
+    plt.ylabel("Cumulative probability")
+    plt.title("Eq 7 test for P3HT")
+    plt.xticks([0, 90, 180, 270, 360])     
+    plt.yticks([0.0, 0.2, 0.4, 0.6, 0.8, 1.0])
+    plt.xlim(0, 360)                       
+    plt.ylim(0, 1)                       
+    plt.grid(alpha=0.3)                    
+    plt.savefig("eq7_P3HT_cumulative.png", dpi=150)
+    plt.close()
+# plot_graphs_tocheck()

@@ -186,12 +186,65 @@ print(polymer_generation(angles_deg, p_c))
 
 """We now need to create the trans backbone"""
 
+
 """
-rotate_everything_after: apply ONE dihedral twist (notebook: dihedralRotate).
-Spins every bond after bond k around bond k by phi (radians).
-Uses SciPy's built-in rotation, the Python equivalent of Mathematica's RotationMatrix[theta, vec].
+all_trans_backbone: the straight starting chain (every dihedral = 0, i.e. all trans).
+From the SI notebook (e[1]–e[4] and chain[n]):
+  each P3HT monomer = one ring (2.548 Å, along z) + one inter-ring bond (1.480 Å, tilted 15°).
+  Inter-ring bonds alternate +15° and -15°, so the chain zigzags but runs straight overall.
+  25 monomers = 50 bond vectors (the notebook's chain[50]).
+The 15° deflection angle is fixed here and never changes.
+"""
+def all_trans_backbone():
+    ring_length = 2.548                      
+    bond_length = 1.480                      
+    deflection  = math.pi / 12               # 15 degrees
+
+    ring      = [0, 0, ring_length]
+    bond_up   = [bond_length * math.sin(deflection),  0, bond_length * math.cos(deflection)]
+    bond_down = [bond_length * math.sin(-deflection), 0, bond_length * math.cos(-deflection)]
+    pattern   = [ring, bond_up, ring, bond_down]           
+
+    bonds = np.zeros((50, 3))                   # 50 rows (sticks) × 3 columns (x, y, z)
+    for k in range(50):
+        bonds[k] = pattern[k % 4]
+
+    return bonds
+
+
+"""
+rotate_everything_after: apply ONE dihedral twist.
+Spins every bond AFTER bond k around bond k by phi (radians).
+Bond k itself and everything before it stay put.
 """
 def rotate_everything_after(bonds, k, phi):
-    axis = bonds[k] / np.linalg.norm(bonds[k])          # unit vector along the inter-ring bond
-    twist = Rotation.from_rotvec(phi * axis)            # "rotate by phi around this axis"
-    bonds[k+1:] = twist.apply(bonds[k+1:])  
+    axis  = bonds[k] / np.linalg.norm(bonds[k])            # unit vector along the inter-ring bond
+    twist = Rotation.from_rotvec(phi * axis)               # "rotate by phi around this axis"
+    bonds[k+1:] = twist.apply(bonds[k+1:])                 # apply to every bond after k (in place)
+
+
+"""
+random_chain: build one random P3HT chain.
+Start from a fresh copy of the straight backbone, then twist at every inter-ring bond
+Each twist works on the already-twisted chain, so the twists add up along the chain.
+The 25th twist is at the last bond, with nothing after it, so it has no effect.
+"""
+def random_chain(backbone, chain_angles_deg):
+    bonds = backbone.copy()                                 # fresh straight chain (never twist the template!)
+    inter_ring_bonds = range(1, len(bonds), 2)              # 1, 3, 5, ..., 49
+    for k, phi_deg in zip(inter_ring_bonds, chain_angles_deg):
+        rotate_everything_after(bonds, k, math.radians(phi_deg))
+    return bonds
+
+
+backbone        = all_trans_backbone()                      
+dihedral_angles = polymer_generation(angles_deg, p_c)      
+
+chain = random_chain(backbone, dihedral_angles[0])          
+
+print(backbone)
+
+def find_angle_each_monomer(bonds):
+    first_bond = bonds[0]
+    for i in range(0, len(bonds), 2):
+        if 

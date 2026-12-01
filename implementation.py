@@ -2,6 +2,8 @@ import numpy as np
 import math
 import matplotlib.pyplot as plt    
 from scipy import integrate
+from scipy.spatial.transform import Rotation
+
 
 GAS_CONSTANT = 8.314462618e-3          # kJ/(mol K), the per-mole Boltzmann constant
 TEMPERATURE = 700
@@ -29,19 +31,9 @@ PFTBT_B_DFT = [(180, 0.496007), (170, 0.338429), (160, 0.0933325), (150, 0), (14
 def least_squares_formula():
     matrix_A = np.zeros((19,6))
     
-    for i in range(0, 181, 10):
-        rad = math.radians(i)
-        angle1 = math.cos(rad) ** 0
-        angle2 = math.cos(rad) ** 1
-        angle3 = math.cos(rad) ** 2
-        angle4 = math.cos(rad) ** 3
-        angle5 = math.cos(rad) ** 4
-        angle6 = math.cos(rad) ** 5
-
-        
-        angle_row = [angle1, angle2, angle3, angle4, angle5, angle6]
-        index = i // 10
-        matrix_A[index] = angle_row
+    for i in range(19):
+        cosine_angle = math.cos(math.radians(i * 10))
+        matrix_A[i] = [cosine_angle ** power for power in range(6)]
 
     y = np.zeros(19)
     for i in range(19):
@@ -139,11 +131,10 @@ def build_cumulative_table(c):
     return angles_deg, p_c
 
 
-# """
 c = least_squares_formula()
 angles_deg, p_c = build_cumulative_table(c)        # build ONCE, reuse for every chain
 
-print(angles_deg, p_c)
+# print(angles_deg, p_c)
 
 
 def plot_probability_distribution(): # This is the graph of eqn1
@@ -181,3 +172,26 @@ def plot_graphs_tocheck(): # This is the graph of eqn7
     plt.savefig("eq7_P3HT_cumulative.png", dpi=150)
     plt.close()
 # plot_graphs_tocheck()
+
+"""
+This code helps generate 25 dihedral angles.
+This is basically polymer generation.
+We created random probabilities from 0 to 1 and then used the inverse formula to create 25 angles
+"""
+def polymer_generation(angles, p_c):  
+    randomised_chains = np.random.random((10000,25))
+    return inverse_cumulative_probability(randomised_chains, angles, p_c) # Here the angles and p_c are from the cumulative table
+
+print(polymer_generation(angles_deg, p_c))
+
+"""We now need to create the trans backbone"""
+
+"""
+rotate_everything_after: apply ONE dihedral twist (notebook: dihedralRotate).
+Spins every bond after bond k around bond k by phi (radians).
+Uses SciPy's built-in rotation, the Python equivalent of Mathematica's RotationMatrix[theta, vec].
+"""
+def rotate_everything_after(bonds, k, phi):
+    axis = bonds[k] / np.linalg.norm(bonds[k])          # unit vector along the inter-ring bond
+    twist = Rotation.from_rotvec(phi * axis)            # "rotate by phi around this axis"
+    bonds[k+1:] = twist.apply(bonds[k+1:])  

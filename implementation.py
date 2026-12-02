@@ -294,6 +294,47 @@ def plot_correlation_fit(correlation, slope, intercept, Np):
     plt.close()
 
 
+
+def validate_sampling():
+    samples = dihedral_angles.flatten()                        
+
+    counts, edges = np.histogram(samples, bins=72, range=(0, 360), density=True)
+    centers = (edges[:-1] + edges[1:]) / 2
+
+    expected = np.array([dihedral_probability_distribution(math.radians(a), c) for a in centers]) * math.pi / 180
+
+    max_error = np.max(np.abs(counts - expected))
+    
+
+    plt.bar(centers, counts, width=5, alpha=0.6, color="green", label="250,000 sampled angles")
+    plt.plot(centers, expected, color="red", label="Boltzmann p(φ), eq 1")
+    plt.xlabel("Dihedral angle φ (degrees)"); plt.ylabel("Probability per degree")
+    plt.xticks([0, 90, 180, 270, 360]); plt.legend(); plt.grid(alpha=0.3)
+    plt.title("Validation: sampled dihedrals follow the Boltzmann distribution")
+    plt.savefig("validation_sampling_histogram.png", dpi=150); plt.close()
+
+    print("largest histogram vs Boltzmann difference:", max_error)  
+    print("peak at trans:", counts[0], " notebook plot ≈ 0.006")
+    print("fraction below 180°:", (samples < 180).mean(), " expected 0.5")
+
+
+def validate_persistence_length(n_repeats):
+    results = []
+    for seed in range(n_repeats):
+        np.random.seed(seed)                                   
+        angles = polymer_generation(angles_deg, p_c)
+        corr = average_correlations(backbone, angles)
+        Np, slope, intercept = persistence_length(corr)
+        results.append(Np)
+        print(f"seed {seed}: slope = {slope:.5f}, Np = {Np:.3f}")
+
+    return (f"Np = {np.mean(results):.2f} ± {np.std(results):.2f}   (notebook: 10.3279)")
+
+
+
+print(validate_sampling())
+print(validate_persistence_length(5))
+
 backbone        = all_trans_backbone()                         
 dihedral_angles = polymer_generation(angles_deg, p_c)          
 

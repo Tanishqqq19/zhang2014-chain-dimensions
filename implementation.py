@@ -331,11 +331,63 @@ def validate_persistence_length(n_repeats):
     return (f"Np = {np.mean(results):.2f} ± {np.std(results):.2f}   (notebook: 10.3279)")
 
 
+"""
+plot_dihedral_potential: validation of the fit (notebook p.1 / paper Fig 4).
+"""
+def plot_dihedral_potential():
+    dft_angles   = [point[0] for point in P3HT_DFT]
+    dft_energies = [point[1] for point in P3HT_DFT]
 
-print(validate_sampling())
+    grid_deg = np.linspace(0, 180, 361)
+    fitted = [dihedral_potential(math.radians(a), c) for a in grid_deg]
+
+    fit_at_points = [dihedral_potential(math.radians(a), c) for a in dft_angles]
+    max_gap = max(abs(f - e) for f, e in zip(fit_at_points, dft_energies))
+    print(f"largest fit vs DFT difference: {max_gap:.3f} kJ/mol")
+
+    plt.scatter(dft_angles, dft_energies, color="red", label="DFT data (notebook)")
+    plt.plot(grid_deg, fitted, color="red", linestyle="--", label="cosine-series fit")
+    plt.xlabel("Dihedral angle (degrees)")
+    plt.ylabel("Dihedral potential (kJ/mol)")
+    plt.title("Validation: P3HT dihedral potential fit")
+    plt.xticks([0, 45, 90, 135, 180])
+    plt.legend()
+    plt.grid(alpha=0.3)
+    plt.savefig("validation_dihedral_potential.png", dpi=150)
+    plt.close()
+
+
+"""
+plot_mean_square_distance: <R²> vs N (notebook p.5 / paper Fig 8).
+"""
+def plot_mean_square_distance():
+    R2_sum = np.zeros(25)
+    for i in range(len(dihedral_angles)):
+        chain = random_chain(backbone, dihedral_angles[i])
+        for N in range(1, 26):
+            end_to_end = chain[:2 * N].sum(axis=0)        # end-to-end vector of the first N monomers
+            R2_sum[N - 1] += end_to_end @ end_to_end      # squared length (Å²)
+
+    R2_nm2 = R2_sum / len(dihedral_angles) * 0.01         # average, then Å² → nm²
+    print(f"<R²> at N = 25: {R2_nm2[-1]:.1f} nm²   (notebook plot ≈ 53 nm²)")
+
+    plt.plot(range(1, 26), R2_nm2, "o-", color="red")
+    plt.xlabel("Degree of polymerization N")
+    plt.ylabel("<R²> (nm²)")
+    plt.title("Validation: P3HT <R²> vs N")
+    plt.xticks([1, 5, 10, 15, 20, 25])
+    plt.grid(alpha=0.3)
+    plt.savefig("validation_R2_vs_N.png", dpi=150)
+    plt.close()
+
+
+plot_dihedral_potential()
+plot_mean_square_distance()   
+
+validate_sampling()
 print(validate_persistence_length(5))
 
-backbone        = all_trans_backbone()                         
+backbone = all_trans_backbone()                         
 dihedral_angles = polymer_generation(angles_deg, p_c)          
 
 correlation = average_correlations(backbone, dihedral_angles)

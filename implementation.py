@@ -132,7 +132,7 @@ def build_cumulative_table(c):
 
 
 c = least_squares_formula()
-angles_deg, p_c = build_cumulative_table(c)        # build ONCE, reuse for every chain
+angles_deg, p_c = build_cumulative_table(c)       
 
 # print(angles_deg, p_c)
 
@@ -182,7 +182,7 @@ def polymer_generation(angles, p_c):
     randomised_chains = np.random.random((10000,25))
     return inverse_cumulative_probability(randomised_chains, angles, p_c) # Here the angles and p_c are from the cumulative table
 
-print(polymer_generation(angles_deg, p_c))
+# print(polymer_generation(angles_deg, p_c))
 
 """We now need to create the trans backbone"""
 
@@ -198,7 +198,7 @@ The 15° deflection angle is fixed here and never changes.
 def all_trans_backbone():
     ring_length = 2.548                      
     bond_length = 1.480                      
-    deflection  = math.pi / 12               # 15 degrees
+    deflection  = math.pi / 12             
 
     ring      = [0, 0, ring_length]
     bond_up   = [bond_length * math.sin(deflection),  0, bond_length * math.cos(deflection)]
@@ -218,9 +218,9 @@ Spins every bond AFTER bond k around bond k by phi (radians).
 Bond k itself and everything before it stay put.
 """
 def rotate_everything_after(bonds, k, phi):
-    axis  = bonds[k] / np.linalg.norm(bonds[k])            # unit vector along the inter-ring bond
-    twist = Rotation.from_rotvec(phi * axis)               # "rotate by phi around this axis"
-    bonds[k+1:] = twist.apply(bonds[k+1:])                 # apply to every bond after k (in place)
+    axis  = bonds[k] / np.linalg.norm(bonds[k])            
+    twist = Rotation.from_rotvec(phi * axis)               
+    bonds[k+1:] = twist.apply(bonds[k+1:])                 
 
 
 """
@@ -230,21 +230,77 @@ Each twist works on the already-twisted chain, so the twists add up along the ch
 The 25th twist is at the last bond, with nothing after it, so it has no effect.
 """
 def random_chain(backbone, chain_angles_deg):
-    bonds = backbone.copy()                                 # fresh straight chain (never twist the template!)
-    inter_ring_bonds = range(1, len(bonds), 2)              # 1, 3, 5, ..., 49
+    bonds = backbone.copy()                                
+    inter_ring_bonds = range(1, len(bonds), 2)             
     for k, phi_deg in zip(inter_ring_bonds, chain_angles_deg):
         rotate_everything_after(bonds, k, math.radians(phi_deg))
     return bonds
 
 
-backbone        = all_trans_backbone()                      
+backbone = all_trans_backbone()                      
 dihedral_angles = polymer_generation(angles_deg, p_c)      
 
 chain = random_chain(backbone, dihedral_angles[0])          
 
-print(backbone)
+# print(backbone)
+
+"""
+finds the cosine of the inter ring vectors from ring 1, 2, 3, 4 .... 24
+
+"""
+
 
 def find_angle_each_monomer(bonds):
-    first_bond = bonds[0]
-    for i in range(0, len(bonds), 2):
-        if 
+    first_bond = bonds[1]
+    correlations = []
+    for i in range(1, len(bonds), 2):
+        cos_angle = np.dot(first_bond, bonds[i]) / (np.linalg.norm(first_bond) * np.linalg.norm(bonds[i]))
+        correlations.append(cos_angle)
+
+    return np.array(correlations)
+
+
+def average_correlations(backbone, dihedral_angles):
+    cos_table = np.zeros((10000, 25))
+
+    for i in range(10000):
+        chain = random_chain(backbone, dihedral_angles[i])
+        cos_table[i] = find_angle_each_monomer(chain)       
+
+    return cos_table.mean(axis=0)           
+    
+ 
+
+def persistence_length(correlation): # EQN 8 implementation
+    n = np.arange(len(correlation))                             
+    slope, intercept = np.polyfit(n, np.log(correlation), 1)    
+    Np = -1 / slope
+    return Np, slope, intercept
+
+
+"""
+plot_correlation_fit - eqn 8 implemented
+"""
+def plot_correlation_fit(correlation, slope, intercept, Np):
+    n = np.arange(len(correlation))
+    plt.scatter(n, np.log(correlation), color="red", label="simulation")
+    plt.plot(n, intercept + slope * n, color="black", label=f"fit: Np = {Np:.2f}")
+    plt.xlabel("Repeat units n")
+    plt.ylabel("log <v0·vn>")
+    plt.title("P3HT tangent correlation (eq 8)")
+    plt.legend()
+    plt.grid(alpha=0.3)
+    plt.savefig("P3HT_correlation_fit.png", dpi=150)
+    plt.close()
+
+
+backbone        = all_trans_backbone()                         
+dihedral_angles = polymer_generation(angles_deg, p_c)          
+
+correlation = average_correlations(backbone, dihedral_angles)
+Np, slope, intercept = persistence_length(correlation)
+plot_correlation_fit(correlation, slope, intercept, Np)
+
+print("first values:", correlation[:3])    
+print("fit:", intercept, slope)            
+print("Np:", Np)                           

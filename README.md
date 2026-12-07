@@ -1,6 +1,6 @@
-# Predicting the Chain Dimensions of P3HT from Dihedral Potentials
+# Reproducing Zhang et al. (2014): Persistence Length of P3HT from DFT Dihedral Potentials
 
-A Python implementation of the numerical method from Zhang, Gomez and Milner, *Macromolecules* 47, 6453 (2014), applied to the conjugated polymer P3HT. Starting from only the DFT torsional energy between neighboring thiophene rings, it generates 10,000 random 3D chains and predicts the persistence length N<sub>p</sub> and the mean square end to end distance ⟨R²⟩. Every step is validated against the paper's Supporting Information notebook.
+A from scratch Python reimplementation of the numerical method in **Zhang, Gomez and Milner, "Predicting Chain Dimensions of Semiflexible Polymers from Dihedral Potentials," *Macromolecules* 47, 6453 (2014)**, applied to the conjugated polymer P3HT. Starting from only the DFT torsional energy between neighboring thiophene rings, it generates 10,000 random 3D chains and predicts the persistence length N<sub>p</sub> and the mean square end to end distance ⟨R²⟩. Every step is validated against the paper's Supporting Information notebook.
 
 ![Tangent correlation fit](P3HT_correlation_fit.png)
 

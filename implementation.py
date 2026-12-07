@@ -44,8 +44,6 @@ def least_squares_formula():
 
     return formula_complete
 
-
-
 def dihedral_potential(phi, c):
     complete_potential = 0
     for i in range(6):
